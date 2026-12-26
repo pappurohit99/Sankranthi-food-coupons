@@ -19,8 +19,26 @@
             <label for="name">Name</label>
             <input type="text" id="name" required />
 
-            <label for="flatNumber">Flat Number</label>
-            <input type="text" id="flatNumber" required placeholder="e.g., C 405, C-405, or C405" />
+            <label for="flatBlock">Flat Number</label>
+            <div class="flat-picker">
+                <select id="flatBlock" required aria-label="Block">
+                    <option value="">Block</option>
+                    <option value="A">Block A</option>
+                    <option value="B">Block B</option>
+                    <option value="C">Block C</option>
+                    <option value="D">Block D</option>
+                    <option value="E">Block E</option>
+                    <option value="F">Block F</option>
+                </select>
+
+                <select id="flatFloor" required disabled aria-label="Floor">
+                    <option value="">Floor</option>
+                </select>
+
+                <select id="flatUnit" required disabled aria-label="Flat">
+                    <option value="">Flat</option>
+                </select>
+            </div>
             <div id="flatError" class="field-error"></div>
 
             <label for="whatsapp">WhatsApp Mobile Number</label>
@@ -69,7 +87,7 @@
         </form>
     </div>
 
-    <script src="./app.js" defer></script>
+    <script type="module" src="./js/app.js" defer></script>
 </body>
 
 </html>
