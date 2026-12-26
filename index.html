@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Coupon Booking Form</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: #f4f6f9;
+            margin: 0;
+            padding: 24px 12px;
+            color: #1f2937;
+        }
+
+        .card {
+            max-width: 520px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 28px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            margin: 0 0 6px;
+        }
+
+        p.sub {
+            color: #6b7280;
+            font-size: 0.9rem;
+            margin: 0 0 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin: 14px 0 6px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .slots {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .slot-option {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+        }
+
+        .slot-option input {
+            width: auto;
+            margin-right: 10px;
+        }
+
+        .slot-option.disabled {
+            background: #f3f4f6;
+            color: #9ca3af;
+            cursor: not-allowed;
+            border-color: #e5e7eb;
+        }
+
+        .badge {
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .slot-option.disabled .badge {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 22px;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #93c5fd;
+            cursor: not-allowed;
+        }
+
+        #status {
+            margin-top: 14px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .ok {
+            color: #15803d;
+        }
+
+        .err {
+            color: #b91c1c;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="card">
+        <h1>Coupon Booking</h1>
+        <p class="sub">Slots exceeding 50 total coupons are automatically disabled.</p>
+
+        <form id="bookingForm">
+            <label for="name">Name</label>
+            <input type="text" id="name" required />
+
+            <label for="flatNumber">Flat Number</label>
+            <input type="text" id="flatNumber" required placeholder="e.g., A-402" />
+
+            <label for="whatsapp">WhatsApp Mobile Number</label>
+            <input type="tel" id="whatsapp" required pattern="[0-9]{10}" placeholder="10-digit mobile number" />
+
+            <label for="numCoupons">Number of coupons</label>
+            <input type="number" id="numCoupons" min="1" max="50" value="1" required />
+
+            <label>Preferred time slot</label>
+            <div id="slotContainer" class="slots">
+                <div style="font-size:0.9rem; color:#6b7280;">Loading live slot availability...</div>
+            </div>
+
+            <label for="paymentMode">Payment Mode</label>
+            <select id="paymentMode" required>
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+            </select>
+
+            <div id="upiFields">
+                <label for="upiId">UPI Payment ID</label>
+                <input type="text" id="upiId" placeholder="e.g., name@upi" />
+
+                <label for="transactionId">Transaction ID</label>
+                <input type="text" id="transactionId" placeholder="12-digit UTR / Ref ID" />
+            </div>
+
+            <button type="submit" id="submitBtn" disabled>Submit Booking</button>
+            <div id="status"></div>
+        </form>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwuB4j3NWZL5sQq1FNk3uUF3CT0JNCCard-yrh647u9kXWxQTcfx9ennfRfKELlaquG/exec";
+        const MAX_PER_SLOT = 50;
+        const TIMESLOTS = [
+            "12:30 PM - 1:30 PM",
+            "1:30 PM - 2:30 PM",
+            "2:30 PM - 3:30 PM"
+        ];
+
+        let slotCounts = {};
+        const qtyInput = document.getElementById("numCoupons");
+        const slotContainer = document.getElementById("slotContainer");
+        const paymentMode = document.getElementById("paymentMode");
+        const upiFields = document.getElementById("upiFields");
+        const submitBtn = document.getElementById("submitBtn");
+        const statusEl = document.getElementById("status");
+
+        // 1. Fetch live counts from Google Sheet on load
+        async function loadCounts() {
+            try {
+                const res = await fetch(SCRIPT_URL);
+                const json = await res.json();
+                slotCounts = json.counts || {};
+                renderSlots();
+                submitBtn.disabled = false;
+            } catch (e) {
+                slotContainer.innerHTML = `<div class="err">Failed to load slot availability. Please refresh.</div>`;
+            }
+        }
+
+        // 2. Render & dynamically disable slots where current + selected > 50
+        function renderSlots() {
+            const requested = parseInt(qtyInput.value, 10) || 0;
+            const previouslySelected = document.querySelector('input[name="timeSlot"]:checked')?.value;
+
+            slotContainer.innerHTML = "";
+
+            TIMESLOTS.forEach((slot) => {
+                const used = slotCounts[slot] || 0;
+                const remaining = Math.max(0, MAX_PER_SLOT - used);
+                const wouldOvershoot = (used + requested) > MAX_PER_SLOT;
+
+                const label = document.createElement("label");
+                label.className = "slot-option" + (wouldOvershoot ? " disabled" : "");
+
+                const left = document.createElement("span");
+                const radio = document.createElement("input");
+                radio.type = "radio";
+                radio.name = "timeSlot";
+                radio.value = slot;
+                radio.required = true;
+                radio.disabled = wouldOvershoot;
+                if (!wouldOvershoot && previouslySelected === slot) {
+                    radio.checked = true;
+                }
+                left.appendChild(radio);
+                left.appendChild(document.createTextNode(slot));
+
+                const badge = document.createElement("span");
+                badge.className = "badge";
+                badge.textContent = wouldOvershoot
+                    ? (remaining === 0 ? "Full" : `Only ${remaining} left`)
+                    : `${remaining} left`;
+
+                label.appendChild(left);
+                label.appendChild(badge);
+                slotContainer.appendChild(label);
+            });
+        }
+
+        // Re-evaluate slot availability instantly when coupon quantity changes
+        qtyInput.addEventListener("input", renderSlots);
+
+        // Show/hide UPI fields based on Payment Mode
+        paymentMode.addEventListener("change", () => {
+            const isUpi = paymentMode.value === "UPI";
+            upiFields.classList.toggle("hidden", !isUpi);
+            document.getElementById("upiId").required = isUpi;
+            document.getElementById("transactionId").required = isUpi;
+        });
+        paymentMode.dispatchEvent(new Event("change"));
+
+        // 3. Submit form to Google Apps Script
+        document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const selectedSlot = document.querySelector('input[name="timeSlot"]:checked')?.value;
+            if (!selectedSlot) {
+                statusEl.className = "err";
+                statusEl.textContent = "Please select an available time slot.";
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Submitting...";
+            statusEl.textContent = "";
+
+            const payload = {
+                name: document.getElementById("name").value.trim(),
+                flatNumber: document.getElementById("flatNumber").value.trim(),
+                whatsapp: document.getElementById("whatsapp").value.trim(),
+                numCoupons: parseInt(qtyInput.value, 10),
+                timeSlot: selectedSlot,
+                paymentMode: paymentMode.value,
+                upiId: document.getElementById("upiId").value.trim(),
+                transactionId: document.getElementById("transactionId").value.trim()
+            };
+
+            try {
+                // Using text/plain avoids CORS preflight issues with Google Apps Script
+                const res = await fetch(SCRIPT_URL, {
+                    method: "POST",
+                    headers: {"Content-Type": "text/plain;charset=utf-8"},
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+
+                if (result.status === "success") {
+                    statusEl.className = "ok";
+                    statusEl.textContent = "Booking confirmed! Your response has been saved.";
+                    e.target.reset();
+                    qtyInput.value = 1;
+                    paymentMode.dispatchEvent(new Event("change"));
+                    await loadCounts(); // Refresh live counts
+                } else if (result.status === "full") {
+                    statusEl.className = "err";
+                    statusEl.textContent = result.message;
+                    slotCounts = result.counts;
+                    renderSlots();
+                } else {
+                    throw new Error(result.message || "Submission failed");
+                }
+            } catch (err) {
+                statusEl.className = "err";
+                statusEl.textContent = "Something went wrong. Please try again.";
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Submit Booking";
+            }
+        });
+
+        loadCounts();
+    </script>
+</body>
+
+</html>
