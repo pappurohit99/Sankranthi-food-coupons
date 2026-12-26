@@ -151,6 +151,37 @@
         .input-invalid {
             border-color: #b91c1c;
         }
+
+        .upi-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+
+        .upi-total {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+
+        .upi-qr {
+            display: block;
+            width: 180px;
+            height: 180px;
+            object-fit: contain;
+            margin: 8px auto;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .hint {
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
     </style>
 </head>
 
@@ -186,11 +217,19 @@
             </select>
 
             <div id="upiFields">
-                <label for="upiId">UPI Payment ID</label>
-                <input type="text" id="upiId" placeholder="e.g., name@upi" />
+                <div class="upi-box">
+                    <div class="upi-total">Amount to pay: ₹<span id="totalAmount">0</span></div>
+                    <img id="upiQrImg" class="upi-qr" src="upi-qr.jpg" alt="UPI QR Code" />
+                    <div class="hint" style="text-align:center;">Scan, pay the exact total above, then enter your
+                        reference below.</div>
+                </div>
 
-                <label for="transactionId">Transaction ID</label>
-                <input type="text" id="transactionId" placeholder="12-digit UTR / Ref ID" />
+                <label for="upiId">UPI Payment ID (optional)</label>
+                <input type="text" id="upiId" placeholder="Leave blank if not shown on receipt" />
+
+                <label for="transactionId">UPI Reference / Last 4–6 digits of UTR</label>
+                <input type="text" id="transactionId" placeholder="e.g., 8392 or full UTR" />
+                <div id="txnError" class="field-error"></div>
             </div>
 
             <button type="submit" id="submitBtn" disabled>Submit Booking</button>
@@ -251,6 +290,38 @@
 
         whatsappInput.addEventListener("blur", () => checkWhatsApp(true));
         whatsappInput.addEventListener("input", () => {if (whatsappError.textContent) checkWhatsApp(false);});
+
+        const COUPON_PRICE = 100; // Set your per-coupon price in INR
+
+        const totalAmountEl = document.getElementById("totalAmount");
+        const txnInput = document.getElementById("transactionId");
+        const txnError = document.getElementById("txnError");
+        const upiIdInput = document.getElementById("upiId");
+
+        function updateTotalAmount() {
+            const qty = Math.max(1, parseInt(qtyInput.value, 10) || 0);
+            totalAmountEl.textContent = String(qty * COUPON_PRICE);
+        }
+
+        function validateUpiReference(raw, isUpi) {
+            const value = String(raw || "").trim();
+            if (!isUpi) return {valid: true, normalized: ""};
+            if (!/^[a-zA-Z0-9]{4,18}$/.test(value)) {
+                return {
+                    valid: false,
+                    message: "Enter 4–18 letters/digits (e.g., last 4–6 digits of UTR or full reference)."
+                };
+            }
+            return {valid: true, normalized: value.toUpperCase()};
+        }
+
+        function checkTxn(showWhenEmpty = false) {
+            const isUpi = paymentMode.value === "UPI";
+            return setFieldState(txnInput, txnError, validateUpiReference(txnInput.value, isUpi), showWhenEmpty);
+        }
+
+        txnInput.addEventListener("blur", () => checkTxn(true));
+        txnInput.addEventListener("input", () => {if (txnError.textContent) checkTxn(false);});
 
         const BLOCK_RULES = {
             A: {maxFloor: 14, maxApt: 12},
@@ -382,15 +453,21 @@
             });
         }
 
-        // Re-evaluate slot availability instantly when coupon quantity changes
-        qtyInput.addEventListener("input", renderSlots);
+        qtyInput.addEventListener("input", () => {
+            renderSlots();
+            updateTotalAmount();
+        });
 
-        // Show/hide UPI fields based on Payment Mode
         paymentMode.addEventListener("change", () => {
             const isUpi = paymentMode.value === "UPI";
             upiFields.classList.toggle("hidden", !isUpi);
-            document.getElementById("upiId").required = isUpi;
-            document.getElementById("transactionId").required = isUpi;
+            upiIdInput.required = false; // Keep optional
+            txnInput.required = isUpi;
+            if (!isUpi) {
+                txnError.textContent = "";
+                txnInput.classList.remove("input-invalid");
+            }
+            updateTotalAmount();
         });
         paymentMode.dispatchEvent(new Event("change"));
 
@@ -403,15 +480,19 @@
                 statusEl.textContent = "Please select an available time slot.";
                 return;
             }
+            const isUpi = paymentMode.value === "UPI";
             const flatCheck = validateAndNormalizeFlat(flatInput.value);
             const whatsappCheck = validateIndianWhatsApp(whatsappInput.value);
+            const txnCheck = validateUpiReference(txnInput.value, isUpi);
+
             const flatOk = setFieldState(flatInput, flatError, flatCheck, true);
             const whatsappOk = setFieldState(whatsappInput, whatsappError, whatsappCheck, true);
+            const txnOk = setFieldState(txnInput, txnError, txnCheck, isUpi);
 
-            if (!flatOk || !whatsappOk) {
+            if (!flatOk || !whatsappOk || !txnOk) {
                 statusEl.className = "err";
                 statusEl.textContent = "Please fix the highlighted fields above.";
-                (!flatOk ? flatInput : whatsappInput).focus();
+                (!flatOk ? flatInput : !whatsappOk ? whatsappInput : txnInput).focus();
                 return;
             }
             submitBtn.disabled = true;
@@ -426,7 +507,7 @@
                 timeSlot: selectedSlot,
                 paymentMode: paymentMode.value,
                 upiId: document.getElementById("upiId").value.trim(),
-                transactionId: document.getElementById("transactionId").value.trim()
+                transactionId: txnCheck.normalized
             };
 
             try {
