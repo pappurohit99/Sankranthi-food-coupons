@@ -14,17 +14,46 @@
         body {
             background: #f4f6f9;
             margin: 0;
-            padding: 24px 12px;
+            padding: 0;
             color: #1f2937;
         }
 
         .card {
-            max-width: 520px;
-            margin: 0 auto;
+            width: 100%;
+            min-height: 100dvh;
             background: #fff;
-            padding: 28px;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            padding: 20px 16px 32px;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        /* Bigger tap targets on phones */
+        input,
+        select,
+        button {
+            min-height: 44px;
+            font-size: 16px;
+            /* Prevents iOS Safari auto-zoom on input focus */
+        }
+
+        .slot-option {
+            min-height: 48px;
+            padding: 12px;
+        }
+
+        /* Desktop/tablet polish: keep it centered instead of edge-to-edge */
+        @media (min-width: 640px) {
+            body {
+                padding: 24px 16px;
+            }
+
+            .card {
+                max-width: 600px;
+                min-height: auto;
+                padding: 28px;
+                border-radius: 12px;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            }
         }
 
         h1 {
@@ -43,15 +72,6 @@
             font-weight: 600;
             font-size: 0.9rem;
             margin: 14px 0 6px;
-        }
-
-        input,
-        select {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 0.95rem;
         }
 
         input:focus,
@@ -106,19 +126,6 @@
 
         .hidden {
             display: none;
-        }
-
-        button {
-            width: 100%;
-            margin-top: 22px;
-            padding: 12px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: #fff;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
         }
 
         button:disabled {
@@ -272,7 +279,7 @@
             if (!raw && !showWhenEmpty) {
                 errorEl.textContent = "";
                 input.classList.remove("input-invalid");
-                return false;
+                return result.valid; // Returns true for optional fields, false for required ones
             }
             if (!result.valid) {
                 errorEl.textContent = result.message;
@@ -308,18 +315,6 @@
         function updateTotalAmount() {
             const qty = Math.max(1, parseInt(qtyInput.value, 10) || 0);
             totalAmountEl.textContent = String(qty * COUPON_PRICE);
-        }
-
-        function validateUpiReference(raw, isUpi) {
-            const value = String(raw || "").trim();
-            if (!isUpi) return {valid: true, normalized: ""};
-            if (!/^[a-zA-Z0-9]{4,18}$/.test(value)) {
-                return {
-                    valid: false,
-                    message: "Enter 4–18 letters/digits (e.g., last 4–6 digits of UTR or full reference)."
-                };
-            }
-            return {valid: true, normalized: value.toUpperCase()};
         }
 
         function checkTxn(showWhenEmpty = false) {
