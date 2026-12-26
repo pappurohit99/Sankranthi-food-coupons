@@ -203,7 +203,14 @@
             <div id="whatsappError" class="field-error"></div>
 
             <label for="numCoupons">Number of coupons</label>
-            <input type="number" id="numCoupons" min="1" max="50" value="1" required />
+            <select id="numCoupons" required>
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+            </select>
 
             <label>Preferred time slot</label>
             <div id="slotContainer" class="slots">
@@ -227,8 +234,8 @@
                 <label for="upiId">UPI Payment ID (optional)</label>
                 <input type="text" id="upiId" placeholder="Leave blank if not shown on receipt" />
 
-                <label for="transactionId">UPI Reference / Last 4–6 digits of UTR</label>
-                <input type="text" id="transactionId" placeholder="e.g., 8392 or full UTR" />
+                <label for="transactionId">UPI Reference / Last 4–6 digits of UTR (optional)</label>
+                <input type="text" id="transactionId" placeholder="Optional — we can cross-verify later" />
                 <div id="txnError" class="field-error"></div>
             </div>
 
@@ -453,16 +460,28 @@
             });
         }
 
-        qtyInput.addEventListener("input", () => {
+        qtyInput.addEventListener("change", () => {
             renderSlots();
             updateTotalAmount();
         });
+
+        function validateUpiReference(raw, isUpi) {
+            const value = String(raw || "").trim();
+            if (!isUpi || !value) return {valid: true, normalized: ""};
+            if (!/^[a-zA-Z0-9]{4,18}$/.test(value)) {
+                return {
+                    valid: false,
+                    message: "If entered, use 4–18 letters/digits (e.g., last 4–6 digits or full UTR)."
+                };
+            }
+            return {valid: true, normalized: value.toUpperCase()};
+        }
 
         paymentMode.addEventListener("change", () => {
             const isUpi = paymentMode.value === "UPI";
             upiFields.classList.toggle("hidden", !isUpi);
             upiIdInput.required = false; // Keep optional
-            txnInput.required = isUpi;
+            txnInput.required = false;
             if (!isUpi) {
                 txnError.textContent = "";
                 txnInput.classList.remove("input-invalid");
@@ -487,7 +506,7 @@
 
             const flatOk = setFieldState(flatInput, flatError, flatCheck, true);
             const whatsappOk = setFieldState(whatsappInput, whatsappError, whatsappCheck, true);
-            const txnOk = setFieldState(txnInput, txnError, txnCheck, isUpi);
+            const txnOk = setFieldState(txnInput, txnError, txnCheck, false);
 
             if (!flatOk || !whatsappOk || !txnOk) {
                 statusEl.className = "err";
