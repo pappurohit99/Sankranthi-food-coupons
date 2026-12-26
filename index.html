@@ -140,6 +140,17 @@
         .err {
             color: #b91c1c;
         }
+
+        .field-error {
+            color: #b91c1c;
+            font-size: 0.82rem;
+            margin-top: 4px;
+            min-height: 1em;
+        }
+
+        .input-invalid {
+            border-color: #b91c1c;
+        }
     </style>
 </head>
 
@@ -153,10 +164,12 @@
             <input type="text" id="name" required />
 
             <label for="flatNumber">Flat Number</label>
-            <input type="text" id="flatNumber" required placeholder="e.g., A-402" />
+            <input type="text" id="flatNumber" required placeholder="e.g., C 405, C-405, or C405" />
+            <div id="flatError" class="field-error"></div>
 
             <label for="whatsapp">WhatsApp Mobile Number</label>
-            <input type="tel" id="whatsapp" required pattern="[0-9]{10}" placeholder="10-digit mobile number" />
+            <input type="tel" id="whatsapp" required inputmode="numeric" placeholder="10-digit Indian mobile number" />
+            <div id="whatsappError" class="field-error"></div>
 
             <label for="numCoupons">Number of coupons</label>
             <input type="number" id="numCoupons" min="1" max="50" value="1" required />
@@ -202,6 +215,95 @@
         const upiFields = document.getElementById("upiFields");
         const submitBtn = document.getElementById("submitBtn");
         const statusEl = document.getElementById("status");
+
+        const whatsappInput = document.getElementById("whatsapp");
+        const flatInput = document.getElementById("flatNumber");
+        const whatsappError = document.getElementById("whatsappError");
+        const flatError = document.getElementById("flatError");
+
+        function setFieldState(input, errorEl, result, showWhenEmpty = false) {
+            const raw = input.value.trim();
+            if (!raw && !showWhenEmpty) {
+                errorEl.textContent = "";
+                input.classList.remove("input-invalid");
+                return false;
+            }
+            if (!result.valid) {
+                errorEl.textContent = result.message;
+                input.classList.add("input-invalid");
+                return false;
+            }
+            errorEl.textContent = "";
+            input.classList.remove("input-invalid");
+            return true;
+        }
+
+        function checkFlat(showWhenEmpty = false) {
+            return setFieldState(flatInput, flatError, validateAndNormalizeFlat(flatInput.value), showWhenEmpty);
+        }
+
+        function checkWhatsApp(showWhenEmpty = false) {
+            return setFieldState(whatsappInput, whatsappError, validateIndianWhatsApp(whatsappInput.value), showWhenEmpty);
+        }
+
+        flatInput.addEventListener("blur", () => checkFlat(true));
+        flatInput.addEventListener("input", () => {if (flatError.textContent) checkFlat(false);});
+
+        whatsappInput.addEventListener("blur", () => checkWhatsApp(true));
+        whatsappInput.addEventListener("input", () => {if (whatsappError.textContent) checkWhatsApp(false);});
+
+        const BLOCK_RULES = {
+            A: {maxFloor: 14, maxApt: 12},
+            B: {maxFloor: 14, maxApt: 12},
+            C: {maxFloor: 14, maxApt: 16},
+            D: {maxFloor: 14, maxApt: 12},
+            E: {maxFloor: 14, maxApt: 16},
+            F: {maxFloor: 8, maxApt: 6},
+        };
+
+        function validateIndianWhatsApp(raw) {
+            const value = String(raw || "").trim();
+            if (!/^[6-9]\d{9}$/.test(value)) {
+                return {valid: false, message: "Enter a valid 10-digit Indian mobile number (digits only)."};
+            }
+            return {valid: true, normalized: value};
+        }
+
+        function validateAndNormalizeFlat(raw) {
+            const cleaned = String(raw || "").trim().toUpperCase();
+            // Matches: Block A-F, optional space/hyphen, then floor + 2-digit apartment
+            const match = cleaned.match(/^([A-F])[\s-]?(\d{1,2})(\d{2})$/);
+            if (!match) {
+                return {
+                    valid: false,
+                    message: "Use format like C 405, C-405, or C405 (Blocks A–F)."
+                };
+            }
+
+            const [, block, floorStr, aptStr] = match;
+            const floor = parseInt(floorStr, 10);
+            const apt = parseInt(aptStr, 10);
+            const rule = BLOCK_RULES[block];
+
+            if (floor < 1 || floor > rule.maxFloor) {
+                return {
+                    valid: false,
+                    message: `Block ${block} only has floors 1 to ${rule.maxFloor}.`
+                };
+            }
+
+            if (apt < 1 || apt > rule.maxApt) {
+                return {
+                    valid: false,
+                    message: `Block ${block}, floor ${floor} only has flats 01 to ${String(rule.maxApt).padStart(2, "0")}.`
+                };
+            }
+
+            return {
+                valid: true,
+                normalized: `${block} ${floor}${String(apt).padStart(2, "0")}`
+            };
+        }
 
         // 1. Fetch live counts from Google Sheet on load
         function loadCounts() {
@@ -301,15 +403,25 @@
                 statusEl.textContent = "Please select an available time slot.";
                 return;
             }
+            const flatCheck = validateAndNormalizeFlat(flatInput.value);
+            const whatsappCheck = validateIndianWhatsApp(whatsappInput.value);
+            const flatOk = setFieldState(flatInput, flatError, flatCheck, true);
+            const whatsappOk = setFieldState(whatsappInput, whatsappError, whatsappCheck, true);
 
+            if (!flatOk || !whatsappOk) {
+                statusEl.className = "err";
+                statusEl.textContent = "Please fix the highlighted fields above.";
+                (!flatOk ? flatInput : whatsappInput).focus();
+                return;
+            }
             submitBtn.disabled = true;
             submitBtn.textContent = "Submitting...";
             statusEl.textContent = "";
 
             const payload = {
                 name: document.getElementById("name").value.trim(),
-                flatNumber: document.getElementById("flatNumber").value.trim(),
-                whatsapp: document.getElementById("whatsapp").value.trim(),
+                flatNumber: flatCheck.normalized,
+                whatsapp: whatsappCheck.normalized,
                 numCoupons: parseInt(qtyInput.value, 10),
                 timeSlot: selectedSlot,
                 paymentMode: paymentMode.value,
@@ -330,6 +442,10 @@
                     statusEl.className = "ok";
                     statusEl.textContent = "Booking confirmed! Your response has been saved.";
                     e.target.reset();
+                    flatError.textContent = "";
+                    whatsappError.textContent = "";
+                    flatInput.classList.remove("input-invalid");
+                    whatsappInput.classList.remove("input-invalid");
                     qtyInput.value = 1;
                     paymentMode.dispatchEvent(new Event("change"));
                     await loadCounts(); // Refresh live counts
