@@ -101,7 +101,8 @@ document.getElementById("bookingForm").addEventListener("submit", async (e) => {
     timeSlot: selectedSlot,
     paymentMode: paymentMode.value,
     upiId: document.getElementById("upiId").value.trim(),
-    transactionId: txnCheck.normalized
+    transactionId: txnCheck.normalized,
+    amount: document.getElementById("totalAmount").textContent.trim()
   };
 
   try {
@@ -222,4 +223,3 @@ function updateTotalAmount() {
   const qty = Math.max(1, parseInt(qtyInput.value, 10) || 0);
   document.getElementById("totalAmount").textContent = String(qty * COUPON_PRICE);
 }
-  
