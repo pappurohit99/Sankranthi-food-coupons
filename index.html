@@ -60,6 +60,10 @@
                 <div style="font-size:0.9rem; color:#6b7280;">Loading live slot availability...</div>
             </div>
 
+            <div class="amount-summary">
+                <div class="upi-total">Amount to pay: ₹<span id="totalAmount">0</span></div>
+            </div>
+
             <label for="paymentMode">Payment Mode</label>
             <select id="paymentMode" required>
                 <option value="UPI">UPI</option>
@@ -68,7 +72,6 @@
 
             <div id="upiFields">
                 <div class="upi-box">
-                    <div class="upi-total">Amount to pay: ₹<span id="totalAmount">0</span></div>
                     <img id="upiQrImg" class="upi-qr" src="upi-qr.jpg" alt="UPI QR Code" />
                     <div class="hint" style="text-align:center;">Scan, pay the exact total above, then enter your
                         reference below.</div>

@@ -104,6 +104,7 @@ document.getElementById("bookingForm").addEventListener("submit", async (e) => {
     transactionId: txnCheck.normalized,
     amount: document.getElementById("totalAmount").textContent.trim()
   };
+  console.log("payload", payload)
 
   try {
     // Using text/plain avoids CORS preflight issues with Google Apps Script
