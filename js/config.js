@@ -1,4 +1,4 @@
-export const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwj0XY3RS9LT5NpWb2Lpt-5O2UTQjk8oiDbP1vDNLPjuhCdWClPPyo_iOUfp97Q-KA9/exec";
+export const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwBBaZWgE2QmmifS3K3-ptIL38sOCjcCTW6579-c9BtGpVXUoOiQAG4z3mB-L7jgOaP/exec";
 export const MAX_PER_SLOT = 50;
 export const COUPON_PRICE = 475; // Set your per-coupon price in INR
 export const TIMESLOTS = [
